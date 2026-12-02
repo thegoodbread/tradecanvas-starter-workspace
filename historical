@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+export TAPE_DIR="$PWD/.replay/spy-20250819" OPTION_EXPIRY=2025-08-20 UNDERLYING=SPY
+if [ ! -f "$TAPE_DIR/source.json" ]; then python3 replay/theta_sample.py "$TAPE_DIR"; fi
+if command -v docker >/dev/null && docker info >/dev/null 2>&1; then exec ./launch; fi
+export REPLAY_ENGINE=python REPLAY_PORT="${REPLAY_PORT:-5174}"
+export REPLAY_UI_DIR="$PWD/.replay/verified/dist"
+if [ ! -f "$REPLAY_UI_DIR/index.html" ]; then
+  echo "Compiled UI required. Download the options-lab-offline artifact into .replay/verified or run ./launch with Docker." >&2
+  exit 1
+fi
+if .venv/bin/python -c 'import duckdb' 2>/dev/null; then py=.venv/bin/python
+else py=python3; export REPLAY_CSV_ONLY=1; fi
+echo "Historical SPY session: http://127.0.0.1:$REPLAY_PORT"
+exec "$py" replay/server.py

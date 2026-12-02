@@ -49,3 +49,11 @@ Each row compares the same original setup. Missed and passed paths remain in tha
 ## Verification
 
 `PYTHONPATH=replay python3 -m unittest discover -s replay` compares every replay minute with a physically truncated tape, checks quote/bar alignment, and checks entry, partial, timeout and short-cover events. The Offline replay workflow builds the app and runs replay/browser-check.mjs against the full stack. It checks all fixture timestamps, both exit policies, the real TradeCanvas canvases and the ledger.
+
+## Free historical SPY replay
+
+Run `./historical` to import and replay the **August 19, 2025** regular session, using calls expiring August 20. The first run reads selected members of [ThetaData’s public sample](https://thetadata.net/docs/Articles/Getting-Started/Sample-Data.html) over HTTPS with byte ranges and retries. It checks ZIP member CRCs and all 390 stock minute closes, then atomically publishes the local tape under .replay. Subsequent runs read the local copy. No account or paid feed is needed for this date.
+
+The historical inputs are stock OHLC, completed-minute contract volume, minute NBBO and displayed size. The lab derives European call IV and Greeks from the contemporaneous midpoint and observed SPY close using zero rates and dividends. IV and Greeks are model estimates. The importer keeps calls within $25 of the contemporaneous stock close. Fill simulation operates on minute snapshots; tick-by-tick order queues and exact intraminute execution are outside this model.
+
+With Docker, the launcher uses DuckDB, Parquet and LEAN. On this Mac it can also serve the compiled TradeCanvas UI and run the strategy directly against the imported tape at port 5174. The UI identifies its active engine, storage and data provenance.

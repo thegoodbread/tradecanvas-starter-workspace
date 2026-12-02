@@ -1,0 +1,25 @@
+name: Real SPY replay
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  historical:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - name: Verify free ThetaData session with LEAN and Parquet
+        run: |
+          ./historical > "$RUNNER_TEMP/lab.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; tail -65 "$RUNNER_TEMP/lab.log"' EXIT
+          until curl -fsS http://127.0.0.1:5173/api/replay >/dev/null 2>&1; do
+            kill -0 "$pid" || exit 1
+            sleep 3
+          done
+          node replay/historical-check.mjs

@@ -1,6 +1,6 @@
 import json
 import os
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import SimpleHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from csv_tape import read
@@ -33,10 +33,17 @@ engine=os.getenv("REPLAY_ENGINE","lean")
 if engine not in {"lean","python"}: raise ValueError("REPLAY_ENGINE must be lean or python")
 lean_frames=run_lean(bars,quotes,expiry,hold) if engine=="lean" else None
 start=next((i for i,b in enumerate(bars) if signal(bars[max(0,i-20):i],b)),0)
-class Handler(BaseHTTPRequestHandler):
+manifest_path=source/"source.json"
+source_label=json.loads(manifest_path.read_text())["source"] if manifest_path.exists() else ("Synthetic fixture" if source.resolve()==(root/"fixtures").resolve() else "Imported replay")
+ui_dir=os.getenv("REPLAY_UI_DIR")
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,directory=ui_dir,**kwargs)
+
     def do_GET(self):
         url=urlsplit(self.path)
-        if url.path!="/api/replay": return self.send_error(404)
+        if url.path!="/api/replay":
+            return super().do_GET() if ui_dir else self.send_error(404)
         try: i=int(parse_qs(url.query).get("index",[start])[0])
         except ValueError: return self.send_error(400)
         i=max(0,min(i,len(bars)-1))
@@ -48,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
                          index=i,last=len(bars)-1,hold=hold,expiry=expiry,symbol=symbol)
         payload["engine"]="LEAN" if lean_frames is not None else "Python"
         payload["storage"]="CSV" if csv_only else "DuckDB / Parquet"
-        payload["source"]="Synthetic fixture" if source.resolve()==(root/"fixtures").resolve() else "Imported replay"
+        payload["source"]=source_label
         candidates=sorted(filter(eligible,(q for q in payload["chain"] if q["expiry"]==expiry)),key=lambda q:(abs(q["delta"]-.5),q["ask"]-q["bid"]))
         payload["candidate"]=next(iter(candidates),None)
         data=json.dumps(payload).encode()

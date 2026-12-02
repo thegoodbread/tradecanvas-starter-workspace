@@ -18,8 +18,12 @@ URL = "https://thetadata.net/docs/sample_data.zip"
 
 def remote_range(start, end):
     span = f"{start}-{end}"
-    result = subprocess.run(["curl", "-fsSL", "--retry", "3", "--connect-timeout", "10", "--max-time", "90", "-r", span,
+    expected = int(end) if start == "" else end-start+1
+    result = subprocess.run(["curl", "-fsSL", "--retry", "3", "--connect-timeout", "10", "--max-time", "90",
+                             "--max-filesize", str(expected), "-r", span,
                              URL+"?part="+span], check=True, capture_output=True)
+    if len(result.stdout) != expected:
+        raise ValueError(f"Expected {expected} bytes for range {span}")
     return result.stdout
 
 

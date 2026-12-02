@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+# A downloaded CI recording can play on a desktop without the simulation runtime.
+if [ -f .replay/verified/session.json.gz ] && [ -z "${REPLAY_ENGINE:-}${TAPE_DIR:-}${UNDERLYING:-}${OPTION_EXPIRY:-}${HOLD_MINUTES:-}" ] && ! docker info >/dev/null 2>&1; then
+  echo "Playing the verified LEAN fixture recording."
+  exec python3 .replay/verified/fixture_player.py
+fi
 heavy() {
   peak=$1
   shift

@@ -12,6 +12,10 @@ With Docker running and Node 22.12+, npm, Python 3.10+ and curl installed, run:
 
 Open the local Vite URL printed in the terminal. First launch installs locked frontend dependencies and DuckDB, then caches a pinned official QuantConnect LEAN image. The image download is several GB. Subsequent fixture runs need no network or credentials. DuckDB writes and reads Parquet, then LEAN receives the tape as timestamped local custom data in a network-isolated backtest. The Python API checks that every LEAN slice matches the tape before serving its decisions to the UI. A missing or incomplete LEAN run stops launch. The app shows its active engine and storage. For a machine without Docker, explicitly select the shared Python simulator with `REPLAY_ENGINE=python ./launch`.
 
+### Offline desktop playback
+
+The successful Offline replay workflow also produces an options-lab-offline artifact containing the compiled UI and the recorded LEAN decisions. Extract it under `.replay/verified/`. On a desktop without Docker, the same `./launch` command plays that completed fixture run with Python alone. Changing the underlying, expiry, hold or tape selects a fresh simulation and requires its dependencies.
+
 ## Replay the fixture
 
 The session opens at the first scanner decision, **16:35 UTC on February 3, 2025**. Step back to see the scanner before the reclaim. Step forward or press Play to reveal new observations. Select a decision path and open Ledger to inspect timestamped fills. Reset returns to the first signal. The 1m, 5m, 20m and 1h charts share the replay clock and crosshair. Each higher-timeframe candle aggregates only observed minutes, including the developing bucket. All times are UTC and buckets begin at session open.

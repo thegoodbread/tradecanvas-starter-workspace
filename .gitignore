@@ -18,3 +18,7 @@ dist-ssr
 .DS_Store
 *.suo
 *.sw?
+
+.venv/
+.replay/
+__pycache__/

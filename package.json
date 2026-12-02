@@ -1,5 +1,5 @@
 {
-  "name": "tradecanvas-starter-workspace",
+  "name": "options-strategy-lab",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,9 +10,14 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@tradecanvas/chart": "^2.11.1"
+    "@tradecanvas/chart": "^2.11.1",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   },
   "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "playwright-core": "1.56.1",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
   }

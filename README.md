@@ -1,72 +1,47 @@
-# TradeCanvas starter: multi-chart workspace
+# Options Strategy Lab
 
-A 2x2 grid of live Binance charts built with [TradeCanvas](https://github.com/bonguynvan/tradecanvas)
-(`@tradecanvas/chart`) and its `ChartWidgetGrid`: BTC, ETH, SOL and BNB against USDT, each a
-full `ChartWidget`. The crosshair, the interval and scrolling are linked across the charts,
-and the workspace is saved in the browser's localStorage, so it comes back as you left it.
+A local, paper-only research workspace derived from the [TradeCanvas Workspace Starter](https://github.com/bonguynvan/tradecanvas-starter-workspace/tree/0bd745dfeb23691c3c56b174badab3aec765aac1). The starter’s TradeCanvas ChartWidgetGrid displays the four replay intervals beside a React decision panel. No broker connection or order submission exists.
 
+## Launch
 
-Live: https://tradecanvas.dev/starters/workspace/
+With Docker running and Node 22.12+, npm, Python 3.10+ and curl installed, run:
 
-![Four live charts in a 2x2 grid: BTCUSDT, ETHUSDT, SOLUSDT and BNBUSDT on 15-minute candles](docs/screenshot.png)
-
-## Run it
-
-```bash
-npm install
-npm run dev
+```sh
+./launch
 ```
 
-Then open the address Vite prints (http://localhost:5173). Other scripts:
+Open the local Vite URL printed in the terminal. First launch installs locked frontend dependencies and DuckDB, then caches a pinned official QuantConnect LEAN image. The image download is several GB. Subsequent fixture runs need no network or credentials. DuckDB writes and reads Parquet, then LEAN receives the tape as timestamped local custom data in a network-isolated backtest. The Python API checks that every LEAN slice matches the tape before serving its decisions to the UI. A missing or incomplete LEAN run stops launch. The app shows its active engine and storage. For a machine without Docker, explicitly select the shared Python simulator with `REPLAY_ENGINE=python ./launch`.
 
-| Script | What it does |
-|---|---|
-| `npm run build` | Type-checks, then builds the site into `dist/` |
-| `npm run preview` | Serves `dist/` locally |
-| `npm run typecheck` | Type-checks only |
+## Replay the fixture
 
-Or try it without installing anything:
-[Open in StackBlitz](https://stackblitz.com/github/bonguynvan/tradecanvas-starter-workspace)
+The session opens at the first scanner decision, **16:35 UTC on February 3, 2025**. Step back to see the scanner before the reclaim. Step forward or press Play to reveal new observations. Select a decision path and open Ledger to inspect timestamped fills. Reset returns to the first signal. The 1m, 5m, 20m and 1h charts share the replay clock and crosshair. Each higher-timeframe candle aggregates only observed minutes, including the developing bucket. All times are UTC and buckets begin at session open.
 
-## What is in it
+The long-only scanner checks the prior 20 completed lows and requires a lower low, a close back above that level, and a green signal bar. On this tape the reclaimed level is 595.38, the close-based stop is 594.80, and the last eligible entry is 16:40. Confirmation can fill on the next snapshot. Retest requires a later touch and reclaim, then a subsequent quote. Pass has zero P&L and no missed fill.
 
-- `src/main.ts` creates the grid: the arrangement (`'2x2'`), a Binance adapter per chart,
-  each chart's symbol, the links between them, an EMA 21 on each chart, and the saved layout.
-- The bar above the charts picks another arrangement (`1x2`, `1+3`, `3x3` and others) and
-  turns each link on or off:
-  - **Symbol**: a new pair on one chart goes to all (off here, or all four would show the same pair)
-  - **Interval**: a new interval on one chart goes to all (on)
-  - **Crosshair**: the time under the pointer shows on every chart (on)
-  - **Time**: scrolling and zooming one chart moves the others (on)
-  - **Drawings** and **Replay**: drawings copied between charts of the same pair, replays
-    kept at the same time (off)
-- On the first visit the workspace is saved as a named layout, "My workspace". After that
-  every change (arrangement, links, pairs, intervals, indicators, drawings) is saved by
-  itself and opened on the next visit. The layouts menu at the top right saves more named
-  layouts. To start over, clear the site's storage in the browser.
-- On a phone the grid shows one chart at a time, with a tab per chart.
-- `.github/workflows/pages.yml` publishes your copy on GitHub Pages on every push to `main`
-  (turn it on once under Settings > Pages > Source: GitHub Actions).
+Quotes must match the current timestamp and exact call expiry. Long selection filters positive, uncrossed prices, relative spread up to 12%, displayed size at least three, volume at least 50, positive IV, delta 0.35–0.65 and directional gamma/theta/vega checks. It ranks survivors by distance from 0.50 delta, then spread. The synthetic quotes and Greeks are scripted observations. Their returns measure replay behavior, not historical strategy performance.
 
-## Use your own data
+## Execution and metrics
 
-Each chart gets its own `BinanceAdapter` from the `adapter` function, because an adapter
-keeps one live stream. To chart your own backend, replace it with your own adapter, or
-remove `adapter` and give one `DataFeed` to every chart with `widget: { feed }`: a feed is
-an object with `getBars` (history) and `subscribeBars` (live bars), and one feed serves any
-number of charts. See [Real-time data](https://tradecanvas.dev/docs/realtime/) for the
-`DataFeed` contract, `PollingAdapter` (REST) and `WebSocketAdapter`.
+Three calls enter at ask plus $0.01. Sales use bid less $0.01. Each contract side costs $0.65 with a 100-share multiplier. **1R is the entire original three-contract debit including entry fees** ($316.95 on the fixture). An underlying stop triggers liquidation on a qualifying observed quote. The hold timeout runs from fill. Missing executable quotes can delay liquidation. This minute-snapshot model omits intraminute ordering, queue position, market impact, early exercise and assignment.
 
-To keep the layouts on your server instead of in localStorage, pass
-`layouts: { storage }` with an object that has `list`, `load`, `save` and `remove`.
+At +5R on an individual contract after estimated sale costs, sell one call, or compare selling one higher-strike call against one previously bought long when its IV exceeds or equals 1.25 times long IV. If no qualifying short exists, that branch takes the partial. At +10R sell one long. At least one uncovered-by-short long remains uncapped until stop or timeout. The short comparison pays the ask plus slippage to close. A literal 10× event compares observed long bid against ten times the original per-share entry price. A winner is retained if at least one uncapped long is still held at that event.
 
-## Where to go next
+| Decision | Management | Net R per original setup | Missed | 10× reached / retained |
+|---|---|---:|---:|---:|
+| Confirmation | Partial profit | +8.891 | 0 | 1 / 1 |
+| Confirmation | Rich short | +9.827 | 0 | 1 / 1 |
+| Retest | Either branch | 0 | 1 each | 0 / 0 |
+| Pass | — | 0 | 0 | 0 / 0 |
 
-- [Getting started](https://tradecanvas.dev/docs/getting-started/): the widget, the bare
-  `Chart`, and the React, Vue and Svelte components
-- [TradeCanvas on GitHub](https://github.com/bonguynvan/tradecanvas): source, issues and
-  the changelog
+Each row compares the same original setup. Missed and passed paths remain in that path's denominator. Open paths show Pending. The fixture fills at 16:36, takes the 5R action at 16:50 and 10R at 17:03, and exits the runner at 17:06.
 
-## License
+## Data and integration status
 
-MIT. See [LICENSE](LICENSE).
+- **Configuration.** Set UNDERLYING, OPTION_EXPIRY (ISO date), HOLD_MINUTES and TAPE_DIR before launch. The directory must contain bars.csv and quotes.csv matching the fixture headers. Bar time is the UTC epoch second at minute end. Supply a single session with one row per completed minute and one synchronized option observation per contract per timestamp. Fixture volume is scripted; the Theta importer uses completed-minute contract volume. Exact expiry, chart aggregation and hold duration are independent. Longer-dated contracts can be selected for an intraday hold. Overnight and multi-session position management remain future work.
+- **DuckDB/Parquet.** The implemented storage path imports the selected symbol, writes bars.parquet and quotes.parquet under .replay, and reads them into the replay engine.
+- **ThetaData.** replay/theta.py imports underlying OHLC, chain NBBO, displayed size, minute volume, IV and Greeks from a running entitled Theta Terminal v3. Example invocation: `python3 replay/theta.py SPY 20250203 20250204 ./spy-session`. Destination must be new. It treats Eastern stock/volume interval timestamps as interval starts, shifts completed bars one minute, and requires matching quote and Greeks snapshot times and prices. Terminal responses and licensed historical results remain unverified. [ThetaData API](https://docs.thetadata.us/operations/option_history_greeks_first_order.html)
+- **LEAN.** The full launcher prepares and runs lean/main.py with a local custom minute subscription. Python strategy code runs inside LEAN on each slice. The minute-level fill and fee model belongs to the lab. Each LEAN result is checked against the corresponding tape timestamp before playback.
+
+## Verification
+
+`PYTHONPATH=replay python3 -m unittest discover -s replay` compares every replay minute with a physically truncated tape, checks quote/bar alignment, and checks entry, partial, timeout and short-cover events. The Offline replay workflow builds the app and runs replay/browser-check.mjs against the full stack. It checks all fixture timestamps, both exit policies, the real TradeCanvas canvases and the ledger.

@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+heavy() {
+  peak=$1
+  shift
+  launcher="$HOME"/Documents/Codex/.storage-tools/launch-heavy-job.py
+  if [ -x "$launcher" ]; then "$launcher" --peak-gib "$peak" -- "$@"; else "$@"; fi
+}
+if ! node -e "require.resolve('@tradecanvas/chart/widget');require.resolve('vite');require.resolve('react-dom/client')" 2>/dev/null; then
+  heavy 1 npm ci
+fi
+if [ ! -x .venv/bin/python ]; then heavy 1 python3 -m venv .venv; fi
+if ! .venv/bin/python -c 'import duckdb' 2>/dev/null; then heavy 1 .venv/bin/python -m pip install duckdb==1.4.3; fi
+if [ "${REPLAY_ENGINE:-lean}" = lean ]; then
+  if ! docker info >/dev/null 2>&1; then
+    echo "The full replay needs a running Docker engine. REPLAY_ENGINE=python ./launch runs the shared simulator directly." >&2
+    exit 1
+  fi
+  LEAN_IMAGE=${LEAN_IMAGE:-$(PYTHONPATH=replay .venv/bin/python -c 'from lean_runner import IMAGE; print(IMAGE)')}
+  export LEAN_IMAGE
+  if ! docker image inspect "$LEAN_IMAGE" >/dev/null 2>&1; then heavy 48 docker pull "$LEAN_IMAGE"; fi
+fi
+# Preparation finishes before Vite starts. Bootstrap failures must be visible.
+.venv/bin/python replay/server.py &
+api=$!
+trap 'kill "$api" 2>/dev/null || true' EXIT
+trap 'exit 1' INT TERM
+while kill -0 "$api" 2>/dev/null; do
+  if curl -fsS -o /dev/null http://127.0.0.1:8174/api/replay 2>/dev/null; then
+    node_modules/.bin/vite --host 127.0.0.1
+    exit $?
+  fi
+  sleep 1
+done
+wait "$api"

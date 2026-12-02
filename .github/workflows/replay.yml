@@ -25,3 +25,8 @@ jobs:
             sleep 3
           done
           node replay/browser-check.mjs
+          python3 replay/package_fixture.py "$RUNNER_TEMP/fixture-player"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: options-lab-offline
+          path: ${{ runner.temp }}/fixture-player
